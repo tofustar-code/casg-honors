@@ -60,7 +60,7 @@
   }
 
   // ---------- 서버 요청 ----------
-  const READS = new Set(['home', 'post', 'photos', 'growth', 'book', 'help/list', 'admin/state', 'admin/logs']);
+  const READS = new Set(['home', 'post', 'photos', 'growth', 'book', 'help/list', 'board', 'admin/state', 'admin/logs', 'admin/comments', 'admin/photos', 'admin/book']);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const problem = (message, status) => Object.assign(new Error(message), { status });
   async function api(action, body = {}) {
@@ -94,7 +94,7 @@
       while (busy < 3 && queue[kind].length) {
         const jobs = queue[kind].splice(0, kind === 'full' ? 1 : 8);
         busy++;
-        api('photos', { ids: jobs.map((j) => j.id), full: kind === 'full' })
+        api(window.CASG.PHOTOS, { ids: jobs.map((j) => j.id), full: kind === 'full' })
           .then((r) => jobs.forEach((j) => (r.photos[j.id] ? j.done(r.photos[j.id]) : j.fail(new Error('사진을 찾을 수 없습니다.')))), (e) => jobs.forEach((j) => j.fail(e)))
           .finally(() => { busy--; pump(); });
       }
@@ -133,6 +133,31 @@
     for (const [m, q] of [[480, 0.7], [420, 0.6], [360, 0.5], [280, 0.45]]) { thumb = draw(m, q); if (thumb.length < 44000) break; }
     bmp.close();
     return { data, thumb };
+  }
+
+  // 사진 고르기 상자(글쓰기, 활동 기록) : ids 배열을 바로 고칩니다. 첫 사진이 대표 사진입니다.
+  function photoPicker(ids, { max, action, changed }) {
+    let uploading = 0;
+    const strip = h('div', { class: 'strip' }), file = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr', id: 'files', onchange: add });
+    const move = (job) => () => { job(); changed?.(); draw(); };
+    function draw() {
+      strip.replaceChildren(...ids.map((x, i) => h('div', { class: 'shot' }, photoImg(x, `사진 ${i + 1}`), i === 0 && h('span', { class: 'tag gold' }, '대표 사진'),
+        h('div', { class: 'shot-tools' }, i > 0 && h('button', { type: 'button', class: 'btn small', onclick: move(() => { ids.splice(i, 1); ids.unshift(x); }) }, '대표로'), h('button', { type: 'button', class: 'btn small', onclick: move(() => ids.splice(i, 1)) }, '빼기')))),
+      ...Array.from({ length: uploading }, () => h('div', { class: 'shot wait', role: 'status' }, '올리는 중')),
+      ids.length + uploading < max ? h('label', { class: 'shot add', for: 'files' }, star(), h('span', {}, '사진 넣기'), h('small', {}, `${ids.length} / ${max}장`)) : '');
+    }
+    async function add() {
+      const list = [...file.files].slice(0, max - ids.length - uploading);
+      if (file.files.length > list.length) toast(`사진은 ${max}장까지 넣을 수 있습니다.`);
+      file.value = '';
+      uploading += list.length; draw();
+      for (const f of list) {
+        try { const s = await shrink(f), r = await api(action, s); keepPhoto(r.id, s.data, s.thumb); ids.push(r.id); changed?.(); } catch (e) { toast(e.message); }
+        uploading--; draw();
+      }
+    }
+    draw();
+    return { nodes: [strip, file], get busy() { return uploading > 0; } };
   }
 
   // ---------- 알림과 대화 상자 ----------
@@ -182,5 +207,6 @@
   const pinField = (label, name, auto) => h('label', { class: 'field' }, h('span', {}, label), h('input', { name, class: 'pin', type: 'password', inputmode: 'numeric', pattern: '\\d{4}', maxlength: 4, autocomplete: auto, required: true, title: '숫자 4자리' }));
   const errorLine = () => h('p', { class: 'error', role: 'alert', hidden: true });
 
-  window.CASG = { cfg, BASE, DEMO, $, h, svg, star, session, admin, api, photo, photoImg, keepPhoto, shrink, toast, dialog, ask, run, ROLE, day, dayMs, clock, schoolYear, cohortName, byline, pinField, errorLine };
+  // PHOTOS: 사진을 받는 요청 이름. 관리자 화면에서는 'admin/photos'로 바꿉니다.
+  window.CASG = { PHOTOS: 'photos', photoPicker, cfg, BASE, DEMO, $, h, svg, star, session, admin, api, photo, photoImg, keepPhoto, shrink, toast, dialog, ask, run, ROLE, day, dayMs, clock, schoolYear, cohortName, byline, pinField, errorLine };
 })();

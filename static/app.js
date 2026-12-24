@@ -1,4 +1,4 @@
-// 가입, 로그인, 이야기 목록, 글 보기, 성장 기록
+// 가입, 로그인, 공지사항, 이야기, 성장 기록, 활동 기록
 (() => {
   'use strict';
   const A = window.CASG, { $, h, svg, star, session, api, run, toast } = A;
@@ -21,7 +21,7 @@
   A.CASG_ITEMS = CASG; A.QUESTIONS = QUESTIONS;
   A.app = {
     get data() { return data; }, refresh, go, eventOf: (id) => data.events.find((e) => e.id === id),
-    views: { '': stories, post: readPost, growth },
+    views: { '': stories, post: readPost, growth, notice, activity },
   };
   const eventOf = A.app.eventOf;
   function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
@@ -33,7 +33,7 @@
     root.replaceChildren(
       h('header', { class: 'top' }, h('div', { class: 'top-in' },
         h('a', { class: 'logo', href: '#' }, h('img', { src: `${A.BASE}logo-white.png`, alt: '서여 아너스 CASG HONORS', width: 98, height: 50 })),
-        h('nav', { 'aria-label': '주 메뉴' }, item('', '이야기'), me.role === 'student' && item('write', '글쓰기'), item('growth', '성장 기록'), item('book', me.role === 'staff' ? '책 만들기' : '성장책'),
+        h('nav', { 'aria-label': '주 메뉴' }, item('notice', '공지사항'), item('', '이야기'), me.role === 'student' && item('write', '글쓰기'), item('growth', '성장 기록'), item('activity', '활동 기록'), me.role !== 'staff' && item('book', '성장책'),
           me.role === 'staff' && item('help', '초안 부탁', data.waiting ? h('b', { class: 'count' }, data.waiting) : null)),
         h('button', { type: 'button', class: 'account', onclick: account }, me.name))),
       h('main', { class: 'wrap', id: 'main' }, content),
@@ -166,19 +166,13 @@
     const r = await api('post', { id }), p = r.post, e = eventOf(p.eventId), me = data.me;
     if (p.status !== 'published') { go(`#write/${p.id}`); return; }
     document.title = `${p.title} | 서여 아너스`;
-    const likes = h('div', { class: 'likes', role: 'group', 'aria-label': '공감' }), comments = h('div', { class: 'comments' });
+    const likes = h('div', { class: 'likes', role: 'group', 'aria-label': '공감' });
     const drawLikes = (l) => likes.replaceChildren(...LIKES.map((name, i) => h('button', { type: 'button', class: 'like', 'aria-pressed': String(l.mine.includes(i)), onclick: (ev) => run(ev.currentTarget, async () => { drawLikes((await api('react', { id: p.id, kind: i })).likes); stale(); }) }, star(), name, l.counts[i] > 0 && h('b', {}, l.counts[i]))));
-    const drawComments = (list) => comments.replaceChildren(h('h2', {}, `댓글 ${list.length}`), ...list.map((c) => h('article', { class: `comment ${c.by.role}` },
-      h('header', {}, h('strong', {}, c.by.name), h('span', { class: `role ${c.by.role}` }, A.ROLE[c.by.role] || '회원'), h('time', {}, A.clock(c.at)),
-        (c.mine || me.role === 'staff') && h('button', { type: 'button', class: 'text-btn', onclick: async (ev) => { const b = ev.currentTarget; if (await A.ask('댓글을 지울까요?', '지운 댓글은 되돌릴 수 없습니다.', '지우기', true)) run(b, async () => { drawComments((await api('comment/delete', { id: c.id })).comments); stale(); }); } }, '지우기')),
-      h('p', {}, c.body))));
-    const area = h('textarea', { rows: 3, maxlength: 500, required: true, placeholder: '글에서 좋았던 점이나 응원의 말을 남겨 주세요.', 'aria-label': '댓글' }), send = h('button', { class: 'btn main' }, '댓글 남기기');
-    const form = h('form', { class: 'comment-form', onsubmit: (ev) => { ev.preventDefault(); run(send, async () => { const out = await api('comment', { id: p.id, body: area.value }); area.value = ''; drawComments(out.comments); stale(); }); } }, area, send);
-    drawLikes(r.likes); drawComments(r.comments);
+    drawLikes(r.likes);
     frame('', h('article', { class: 'story' },
       h('a', { class: 'back', href: '#' }, '이야기 목록'),
       h('header', {}, h('small', { class: 'event' }, `${e?.title || ''} · ${e ? A.day(e.date) : ''}`), h('h1', {}, p.title), h('p', { class: 'by' }, h('strong', {}, p.author.name), p.author.cohort ? h('span', {}, A.cohortName(p.author.cohort)) : '', h('span', {}, `${A.dayMs(p.at)} 올림`)), p.hidden && h('p', { class: 'tag warn' }, me.role === 'staff' ? '숨긴 글입니다. 교직원과 글쓴이에게만 보입니다.' : '선생님이 잠시 숨긴 글입니다. 담당 선생님께 확인해 주세요.')),
-      p.photos.length > 0 && h('div', { class: `photos n${p.photos.length}` }, p.photos.map((x, i) => h('button', { type: 'button', 'aria-label': `사진 ${i + 1} 크게 보기`, onclick: () => zoom(x) }, A.photoImg(x, `${p.author.name} 학생이 올린 활동 사진 ${i + 1}`, true)))),
+      photosOf(p.photos, `${p.author.name} 학생이 올린 활동 사진`),
       h('div', { class: 'prose' }, p.body.split(/\n+/).map((t) => h('p', {}, t))),
       p.ai && h('p', { class: 'ai-note' }, '학생이 쓴 활동 기록을 바탕으로 제미나이의 도움을 받아 다듬은 글입니다.'),
       p.answers && inside(p),
@@ -186,7 +180,52 @@
       h('div', { class: 'tools' }, p.mine && h('a', { class: 'btn', href: `#write/${p.id}` }, '고치기'),
         p.mine && h('button', { type: 'button', class: 'btn danger', onclick: async (ev) => { const b = ev.currentTarget; if (await A.ask('글을 지울까요?', '사진, 댓글, 공감도 함께 지워지며 되돌릴 수 없습니다.', '지우기', true)) run(b, async () => { await api('post/delete', { id: p.id }); await refresh(); toast('글을 지웠습니다.'); go('#'); }); } }, '지우기'),
         me.role === 'staff' && h('button', { type: 'button', class: 'btn', onclick: (ev) => run(ev.currentTarget, async () => { await api('post/hide', { id: p.id, hidden: !p.hidden }); await refresh(); toast(p.hidden ? '글을 다시 보이게 했습니다.' : '글을 숨겼습니다.'); route(); }) }, p.hidden ? '다시 보이기' : '이 글 숨기기'))),
-    h('section', { class: 'talk' }, comments, form));
+    talk(p.id, r.comments, '글에서 좋았던 점이나 응원의 말을 남겨 주세요.'));
+  }
+  function photosOf(ids, name) {
+    return ids.length > 0 && h('div', { class: `photos ${ids.length > 4 ? 'many' : `n${ids.length}`}` }, ids.map((x, i) => h('button', { type: 'button', 'aria-label': `사진 ${i + 1} 크게 보기`, onclick: () => zoom(x) }, A.photoImg(x, `${name} ${i + 1}`, true))));
+  }
+  // 댓글 : 이야기, 공지사항, 활동 기록이 함께 씁니다.
+  function talk(id, first, placeholder) {
+    const me = data.me, comments = h('div', { class: 'comments' });
+    const drawComments = (list) => comments.replaceChildren(h('h2', {}, `댓글 ${list.length}`), ...list.map((c) => h('article', { class: `comment ${c.by.role}` },
+      h('header', {}, h('strong', {}, c.by.name), h('span', { class: `role ${c.by.role}` }, A.ROLE[c.by.role] || '회원'), h('time', {}, A.clock(c.at)),
+        (c.mine || me.role === 'staff') && h('button', { type: 'button', class: 'text-btn', onclick: async (ev) => { const b = ev.currentTarget; if (await A.ask('댓글을 지울까요?', '지운 댓글은 되돌릴 수 없습니다.', '지우기', true)) run(b, async () => { drawComments((await api('comment/delete', { id: c.id })).comments); stale(); }); } }, '지우기')),
+      h('p', {}, c.body))));
+    const area = h('textarea', { rows: 3, maxlength: 500, required: true, placeholder, 'aria-label': '댓글' }), send = h('button', { class: 'btn main' }, '댓글 남기기');
+    const form = h('form', { class: 'comment-form', onsubmit: (ev) => { ev.preventDefault(); run(send, async () => { const out = await api('comment', { id, body: area.value }); area.value = ''; drawComments(out.comments); stale(); }); } }, area, send);
+    drawComments(first);
+    return h('section', { class: 'talk' }, comments, form);
+  }
+
+  // ---------- 공지사항과 활동 기록 : 관리자 화면에서 올립니다 ----------
+  // 가진 목록을 먼저 보여 주고, 새로 받은 내용이 다르면 다시 그립니다.
+  function board(key, draw) {
+    draw(data[key] || []);
+    const before = JSON.stringify(data[key]), here = location.hash;
+    refresh().then(() => { if (location.hash === here && JSON.stringify(data[key]) !== before) draw(data[key] || []); }, (e) => { if (e.status === 401) out('로그인 기간이 지났습니다. 다시 로그인해 주세요.'); });
+  }
+  const talks = (n) => h('span', {}, `댓글 ${n}`);
+  function notice(id) {
+    if (id) return readBoard(id, 'notice', '공지사항 목록', '궁금한 점이나 의견을 남겨 주세요.');
+    return board('notices', (list) => frame('notice', h('h1', {}, '공지사항'),
+      list.length ? h('div', { class: 'notices' }, list.map((n) => h('a', { href: `#notice/${n.id}` }, h('div', {}, h('h2', {}, n.title, Date.now() - n.at < 7 * 86400000 && h('span', { class: 'tag gold' }, '새 글')), h('p', {}, n.excerpt)), h('div', { class: 'meta' }, h('time', {}, A.dayMs(n.at)), talks(n.comments))))) : h('p', { class: 'empty' }, '아직 올라온 공지사항이 없습니다.')));
+  }
+  function activity(id) {
+    if (id) return readBoard(id, 'activity', '활동 기록 목록', '활동하며 느낀 점이나 응원의 말을 남겨 주세요.');
+    return board('activities', (list) => frame('activity', h('h1', {}, '활동 기록'), h('p', { class: 'hint' }, '사진을 누르면 활동 내용과 댓글을 볼 수 있습니다.'),
+      list.length ? h('div', { class: 'cards gallery' }, list.map((n) => h('a', { class: 'card', href: `#activity/${n.id}` },
+        h('div', { class: n.photo ? 'card-photo' : 'card-photo none' }, n.photo ? A.photoImg(n.photo) : star(), n.photos > 1 && h('span', { class: 'tag shots-count' }, `사진 ${n.photos}장`)),
+        h('div', { class: 'card-text' }, h('h2', {}, n.title), h('div', { class: 'card-foot' }, h('span', {}, A.day(n.date)), talks(n.comments)))))) : h('p', { class: 'empty' }, '아직 올라온 활동 기록이 없습니다.')));
+  }
+  async function readBoard(id, view, back, placeholder) {
+    frame(view, loading());
+    const r = await api('board', { id }), b = r.board;
+    document.title = `${b.title} | 서여 아너스`;
+    frame(view, h('article', { class: 'story' }, h('a', { class: 'back', href: `#${view}` }, back),
+      h('header', {}, h('h1', {}, b.title), h('p', { class: 'by' }, h('span', {}, b.date ? `활동한 날 ${A.day(b.date)}` : `${A.dayMs(b.at)} 올림`))),
+      photosOf(b.photos, `${b.title} 사진`), h('div', { class: 'prose' }, b.body.split(/\n+/).map((t) => h('p', {}, t)))),
+    talk(b.id, r.comments, placeholder));
   }
   // 글쓴이, 연결된 보호자, 교직원에게만 보이는 부분
   function inside(p) {

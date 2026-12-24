@@ -1,4 +1,4 @@
-// 연말 책 만들기 : 글을 모아 쪽을 나누고, 인쇄 화면에서 PDF로 저장합니다.
+// 연말 책 만들기(관리자)와 성장책(학생, 보호자) : 글을 모아 쪽을 나누고, 인쇄 화면에서 PDF로 저장합니다.
 (() => {
   'use strict';
   const A = window.CASG, { $, h, star, api, run, toast } = A, app = A.app;
@@ -9,6 +9,7 @@
 
   async function book() {
     const d = app.data, me = d.me, staff = me.role === 'staff', owner = me.role === 'student' ? me.name : me.child;
+    if (staff && !A.app.admin) { app.go('#'); return; } // 교직원 메뉴에서 관리자 메뉴로 옮겼습니다
     if (me.role === 'parent' && !me.childId) { app.frame('book', h('h1', {}, '성장책'), h('p', { class: 'empty' }, '연결된 학생이 없습니다. 자녀가 가입하고 승인되면 자녀의 글로 책을 만들 수 있습니다.')); return; }
     const years = [...new Set([d.year, ...d.events.map((e) => A.schoolYear(e.date))])].filter((y) => y <= d.year).sort((a, b) => b - a), old = staff ? load() : {};
     const opt = { year: years.includes(+old.year) ? +old.year : d.year, cohort: '', size: SIZES[old.size] ? old.size : 'a5', order: old.order === 'event' ? 'event' : 'student', talk: !!old.talk };
@@ -33,7 +34,7 @@
       return [...items].sort((a, b) => (opt.order === 'student' ? by(a, b) || date(a).localeCompare(date(b)) : date(a).localeCompare(date(b)) || by(a, b)));
     }
     async function fetchPosts() {
-      posts = (await api('book', { year: +opt.year })).posts; skip = new Set(); opt.cohort = ''; pages.replaceChildren();
+      posts = (await api(staff ? 'admin/book' : 'book', { year: +opt.year })).posts; skip = new Set(); opt.cohort = ''; pages.replaceChildren();
       const cohorts = [...new Set(posts.map((p) => p.author.cohort))].sort((a, b) => b - a);
       cohortBox.replaceChildren(select('cohort', [['', '모든 기수'], ...cohorts.map((c) => [c, A.cohortName(c)])], drawList));
       drawList();
@@ -153,5 +154,5 @@
     return fig;
   }
   app.views.book = book;
-  A.app.start();
+  A.app.start?.();
 })();

@@ -97,7 +97,7 @@ ${memo}${best.length ? `\n- 스스로 잘했다고 느낀 점: ${best.join(', ')
     if (!open.length) { app.frame('write', h('h1', {}, '이야기 쓰기'), h('p', { class: 'empty' }, `아직 열린 행사가 없습니다.${d.events[0] ? ` 첫 행사는 ${A.day(d.events[0].date)} ${d.events[0].title}입니다.` : ''}`)); return; }
     if (!p.eventId || !open.some((e) => e.id === p.eventId)) p.eventId = (open.find((e) => !d.posts.some((x) => x.userId === d.me.id && x.eventId === e.id)) || open[0]).id;
     const live = p.status === 'published';
-    let dirty = false, uploading = 0;
+    let dirty = false;
     const touch = () => { dirty = true; };
     const area = (value, max, rows, set, extra) => h('textarea', { value, maxlength: max, rows, oninput: (e) => { set(e.target.value); touch(); }, ...extra });
 
@@ -105,24 +105,7 @@ ${memo}${best.length ? `\n- 스스로 잘했다고 느낀 점: ${best.join(', ')
     const guide = h('p', { class: 'hint' }), showGuide = () => { guide.textContent = app.eventOf(p.eventId)?.guide || ''; };
     const picker = h('select', { onchange: (e) => { p.eventId = e.target.value; showGuide(); touch(); } }, open.map((e) => h('option', { value: e.id, selected: e.id === p.eventId }, `${A.day(e.date)} ${e.title}`)));
     showGuide();
-    const strip = h('div', { class: 'strip' }), file = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr', id: 'files', onchange: addFiles });
-    function drawPhotos() {
-      strip.replaceChildren(...p.photos.map((x, i) => h('div', { class: 'shot' }, A.photoImg(x, `사진 ${i + 1}`), i === 0 && h('span', { class: 'tag gold' }, '대표 사진'),
-        h('div', { class: 'shot-tools' }, i > 0 && h('button', { type: 'button', class: 'btn small', onclick: () => { p.photos.splice(i, 1); p.photos.unshift(x); touch(); drawPhotos(); } }, '대표로'), h('button', { type: 'button', class: 'btn small', onclick: () => { p.photos.splice(i, 1); touch(); drawPhotos(); } }, '빼기')))),
-      ...Array.from({ length: uploading }, () => h('div', { class: 'shot wait', role: 'status' }, '올리는 중')),
-      p.photos.length + uploading < 4 ? h('label', { class: 'shot add', for: 'files' }, star(), h('span', {}, '사진 넣기'), h('small', {}, `${p.photos.length} / 4장`)) : '');
-    }
-    async function addFiles() {
-      const list = [...file.files].slice(0, 4 - p.photos.length - uploading);
-      if (file.files.length > list.length) toast('사진은 4장까지 넣을 수 있습니다.');
-      file.value = '';
-      uploading += list.length; drawPhotos();
-      for (const f of list) {
-        try { const s = await A.shrink(f), r = await api('photo/add', s); A.keepPhoto(r.id, s.data, s.thumb); p.photos.push(r.id); touch(); } catch (e) { toast(e.message); }
-        uploading--; drawPhotos();
-      }
-    }
-    drawPhotos();
+    const photos = A.photoPicker(p.photos, { max: 4, action: 'photo/add', changed: touch });
 
     // 2. 기록
     const mark = (c, i) => h('fieldset', { class: 'mark' }, h('legend', {}, h('strong', {}, c.ko), h('small', {}, c.say)),
@@ -149,7 +132,7 @@ ${memo}${best.length ? `\n- 스스로 잘했다고 느낀 점: ${best.join(', ')
     let saving = Promise.resolve();
     function save(mode, quiet) { const next = saving.then(() => saveNow(mode, quiet)); saving = next.catch(() => {}); return next; }
     async function saveNow(mode, quiet) {
-      if (uploading) throw new Error('사진을 올리고 있습니다. 잠시만 기다려 주세요.');
+      if (photos.busy) throw new Error('사진을 올리고 있습니다. 잠시만 기다려 주세요.');
       dirty = false;
       try {
         const r = await api('save', { id: p.id || undefined, eventId: p.eventId, title: p.title, body: p.body, answers: p.answers, marks: p.marks, photos: p.photos, ai: p.ai, book: p.book, mode });
@@ -168,7 +151,7 @@ ${memo}${best.length ? `\n- 스스로 잘했다고 느낀 점: ${best.join(', ')
     app.frame('write', h('div', { class: 'write' }, h('h1', {}, live ? '이야기 고치기' : '이야기 쓰기'),
       p.status === 'help' && h('p', { class: 'notice' }, h('strong', {}, '초안을 기다리는 중'), h('span', {}, '선생님이 초안을 준비하고 있어요. 지금 고쳐서 임시 저장하면 부탁이 취소됩니다.')),
       p.helped && h('p', { class: 'notice' }, h('strong', {}, '초안이 도착했어요'), h('span', {}, '3단계의 글을 읽고 내 말로 고친 다음 올려 주세요.')),
-      h('section', { class: 'step' }, h('h2', {}, h('i', {}, '1'), '행사와 사진'), h('label', { class: 'field' }, h('span', {}, '참여한 행사'), picker), guide, strip, file, h('p', { class: 'hint' }, '친구 얼굴이 나온 사진은 올려도 되는지 친구에게 먼저 물어봐 주세요.')),
+      h('section', { class: 'step' }, h('h2', {}, h('i', {}, '1'), '행사와 사진'), h('label', { class: 'field' }, h('span', {}, '참여한 행사'), picker), guide, photos.nodes, h('p', { class: 'hint' }, '친구 얼굴이 나온 사진은 올려도 되는지 친구에게 먼저 물어봐 주세요.')),
       h('section', { class: 'step' }, h('h2', {}, h('i', {}, '2'), '내 기록'), h('p', { class: 'hint' }, '짧은 문장이나 낱말로 적어도 괜찮아요.'),
         A.QUESTIONS.map((q, i) => h('label', { class: 'field' }, h('span', {}, q.label), area(p.answers[i], 800, 3, (v) => { p.answers[i] = v; }, { placeholder: q.hint }))), h('div', { class: 'marks' }, A.CASG_ITEMS.map(mark))),
       h('section', { class: 'step' }, h('h2', {}, h('i', {}, '3'), '에세이'), h('p', { class: 'hint' }, '2단계 기록을 제미나이에게 보여 주고 초안을 받아 보세요. 이름과 학교 이름은 가려서 보내요. 처음부터 직접 써도 좋아요.'), gem,
