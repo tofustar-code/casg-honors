@@ -1,0 +1,26 @@
+/* 책 미리 보기와 인쇄. 용지 크기(@page)는 book.js가 책 크기에 맞춰 넣습니다. */
+.pages { --w: 148mm; --h: 210mm; --m: 17mm; --f: 10.5pt; display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin-top: 28px; }
+.pages.b5 { --w: 188mm; --h: 257mm; --m: 22mm; --f: 11.5pt; }
+.pages.a4 { --w: 210mm; --h: 297mm; --m: 25mm; --f: 12pt; }
+.pg { position: relative; flex: none; width: var(--w); height: var(--h); padding: var(--m); overflow: hidden; background: #fff; box-shadow: 0 1px 6px rgba(16, 28, 56, .25); font-size: var(--f); line-height: 1.85; }
+.pg .run { position: absolute; top: calc(var(--m) * .5); left: var(--m); right: var(--m); display: flex; justify-content: space-between; color: #6b7285; font-size: .78em; line-height: 1.4; }
+.pg .no { position: absolute; bottom: calc(var(--m) * .5); left: 0; right: 0; text-align: center; color: #6b7285; font-size: .85em; line-height: 1.4; }
+.flow { height: 100%; overflow: hidden; }
+.sheet-title { margin-bottom: 1.4em; padding-bottom: .5em; border-bottom: .6mm solid var(--gold); font-size: 1.5em; }
+.pg .text { margin: 0; text-align: justify; text-indent: 1em; word-break: normal; line-break: strict; } .pg .text + .text { margin-top: .35em; } .pg .text.cont { text-indent: 0; }
+.entry { margin-bottom: 1.4em; } .entry small { color: var(--gold-deep); font-size: .85em; font-weight: 600; } .entry h3 { margin: .15em 0 .2em; font-size: 1.6em; line-height: 1.35; } .entry p { color: #5a6277; }
+.shots { display: flex; justify-content: space-between; margin: 0 auto 1.3em; } .shots img { display: block; border-radius: 1mm; } .shots img:only-child { width: 100% !important; } .text + .shots { margin-top: 1.3em; }
+.cheer { margin: 0; padding: .5em 0; border-top: .2mm solid #ddd5c4; font-size: .88em; line-height: 1.6; } .text + .cheer, .shots + .cheer { margin-top: 1.6em; } .cheer b { margin-right: .8em; }
+.toc { display: flex; gap: .8em; align-items: baseline; padding: .12em 0 .12em 1em; } .toc span { min-width: 0; } .toc small { color: #6b7285; font-size: .85em; } .toc b { margin-left: auto; font-weight: 400; } .toc.group { margin-top: .9em; padding-left: 0; font-weight: 700; } .toc.group b { font-weight: 700; }
+.pg.cover { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 12mm 0; background: var(--ivory); text-align: center; }
+.ribs { align-self: stretch; height: 9mm; background: linear-gradient(var(--navy) 0 38%, transparent 38% 46%, var(--navy) 46% 54%, transparent 54% 62%, var(--navy) 62%); }
+.cover-logo { width: 62%; } .cover-title { align-self: stretch; padding: 9mm 8mm; border-block: 1mm solid var(--gold); background: var(--navy); color: #fff; } .cover-title p { color: #f0cf83; font-weight: 600; font-size: 1.15em; } .cover-title h1 { font-size: 2.3em; line-height: 1.35; } .cover-foot p { color: #5a6277; } .cover-foot strong { font-size: 1.15em; }
+.pg.part { display: grid; place-content: center; justify-items: center; background: var(--ivory); } .part .star { color: var(--gold); font-size: 13mm; } .part h2 { margin-top: .5em; font-size: 2em; text-align: center; } .part p { color: #5a6277; }
+.pg.imprint { display: flex; align-items: flex-end; } .imprint > div { width: 100%; } .imprint img { width: 20mm; height: 20mm; border-radius: 50%; } .imprint h2 { margin: .6em 0; font-size: 1.3em; } .imprint dl { padding: .6em 0; border-block: .3mm solid #b9b3a5; } .imprint dl div { display: flex; gap: 1em; } .imprint dt { flex: 0 0 5.5em; margin: 0; font-size: 1em; } .imprint dl + p { margin-top: .8em; color: #5a6277; font-size: .85em; }
+@media screen and (max-width: 860px) { .pages { zoom: .58; gap: 24px; } }
+@media print {
+  body { background: #fff; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .top, .foot, .book-form, .toast, .demo-bar { display: none !important; }
+  .wrap { max-width: none; margin: 0; padding: 0; } .pages { display: block; margin: 0; zoom: 1; }
+  .pg { box-shadow: none; break-after: page; break-inside: avoid; } .pg:last-child { break-after: auto; }
+}
