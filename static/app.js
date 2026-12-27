@@ -209,7 +209,7 @@
   function notice(id) {
     if (id) return readBoard(id, 'notice', '공지사항 목록', '궁금한 점이나 의견을 남겨 주세요.');
     return board('notices', (list) => frame('notice', h('h1', {}, '공지사항'),
-      list.length ? h('div', { class: 'notices' }, list.map((n) => h('a', { href: `#notice/${n.id}` }, h('div', {}, h('h2', {}, n.title, Date.now() - n.at < 7 * 86400000 && h('span', { class: 'tag gold' }, '새 글')), h('p', {}, n.excerpt)), h('div', { class: 'meta' }, h('time', {}, A.dayMs(n.at)), talks(n.comments))))) : h('p', { class: 'empty' }, '아직 올라온 공지사항이 없습니다.')));
+      list.length ? h('div', { class: 'notices' }, list.map((n) => h('a', { href: `#notice/${n.id}` }, h('div', {}, h('h2', {}, n.title, Date.now() - n.at < 7 * 86400000 && h('span', { class: 'tag gold' }, 'new')), h('p', {}, n.excerpt)), h('div', { class: 'meta' }, h('time', {}, A.dayMs(n.at)), talks(n.comments))))) : h('p', { class: 'empty' }, '아직 올라온 공지사항이 없습니다.')));
   }
   function activity(id) {
     if (id) return readBoard(id, 'activity', '활동 기록 목록', '활동하며 느낀 점이나 응원의 말을 남겨 주세요.');
