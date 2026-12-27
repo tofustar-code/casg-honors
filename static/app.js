@@ -56,7 +56,7 @@
       }, error);
     } }, A.pinField('지금 쓰는 핀번호', 'pin', 'current-password'), A.pinField('새 핀번호(숫자 4자리)', 'newPin', 'new-password'), A.pinField('새 핀번호 다시 입력', 'again', 'new-password'), error,
     h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn left', onclick: (e) => run(e.currentTarget, async () => { try { await api('logout'); } finally { d.close(); out(); } }) }, '로그아웃'),
-      h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, '닫기'), ok));
+      h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, '닫기'), ok), window.appInstall?.('btn wide'));
     const d = A.dialog(A.byline(me), h('p', { class: 'hint' }, [A.ROLE[me.role], me.cohort && A.cohortName(me.cohort), me.role === 'parent' && (me.childId ? `자녀 ${me.child} 학생과 연결됨` : `자녀 ${me.child} 학생이 가입하면 연결됩니다`)].filter(Boolean).join(' · ')), form);
   }
   function out(message) { session.clear(); data = null; gate(message); }
@@ -107,7 +107,7 @@
       return f;
     }
     const logo = () => h('img', { class: 'gate-logo', src: `${A.BASE}logo.png`, alt: 'CASG HONORS 서여 아너스', width: 240, height: 122 });
-    box.append(logo(), h('p', { class: 'slogan' }, '선택받은 오늘, 가능성을 이끄는 내일'), h('div', { class: 'gate-tabs' }, tab('login', '로그인'), tab('join', '처음이에요')), form, A.DEMO?.gate?.((v) => { $(`input[value=${v.role}]`, form).checked = true; form.elements.name.value = v.name; form.elements.pin.value = v.pin; }) || '');
+    box.append(logo(), h('p', { class: 'slogan' }, '선택받은 오늘, 가능성을 이끄는 내일'), h('div', { class: 'gate-tabs' }, tab('login', '로그인'), tab('join', '처음이에요')), form, A.DEMO?.gate?.((v) => { $(`input[value=${v.role}]`, form).checked = true; form.elements.name.value = v.name; form.elements.pin.value = v.pin; }) || '', (mode === 'login' && window.appInstall?.('btn wide install')) || '');
     root.className = 'gate';
     root.replaceChildren(h('main', { id: 'main' }, box), h('a', { class: 'admin-link', href: 'admin.html' }, '관리자'));
     document.title = '서여 아너스';

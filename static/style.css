@@ -152,3 +152,5 @@ dialog { width: min(500px, calc(100vw - 32px)); max-height: calc(100vh - 32px); 
 }
 
 .written { margin-top: 12px; } .written th, .written td { padding-right: 8px; text-align: center; } .written th:first-child { text-align: left; } .written td { color: var(--muted); } .written a { display: inline-block; padding: 4px; color: var(--gold); font-size: 18px; line-height: 1; }
+
+.gate-box .wide + .install, .gate-box .install { margin-top: 10px; }
