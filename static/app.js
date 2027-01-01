@@ -23,22 +23,26 @@
     get data() { return data; }, refresh, go, eventOf: (id) => data.events.find((e) => e.id === id),
     views: { '': stories, post: readPost, growth, notice, activity },
   };
-  const eventOf = A.app.eventOf;
+  const eventOf = A.app.eventOf, w = (key) => A.word(data?.site, key), hid = (key) => !!data?.site?.hide?.includes(key); // w: 관리자가 바꾼 글, hid: 감춘 부분
   function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
 
   // ---------- 틀 ----------
+  let hero = null, staying = false; // hero: 첫 화면에만 넣는 첫머리, staying: 새 내용으로 바꿀 때 보던 자리를 지킵니다
   function frame(view, ...content) {
     const me = data.me, item = (hash, name, extra) => h('a', { href: `#${hash}`, 'aria-current': view === hash ? 'page' : null }, name, extra);
     root.className = '';
     root.replaceChildren(
       h('header', { class: 'top' }, h('div', { class: 'top-in' },
-        h('a', { class: 'logo', href: '#' }, h('img', { src: `${A.BASE}logo-white.png`, alt: '서여 아너스 CASG HONORS', width: 98, height: 50 })),
-        h('nav', { 'aria-label': '주 메뉴' }, item('notice', '공지사항'), item('', '이야기'), me.role === 'student' && item('write', '글쓰기'), item('growth', '성장 기록'), item('activity', '활동 기록'), me.role !== 'staff' && item('book', '성장책'),
+        h('a', { class: 'logo', href: '#' }, h('img', { src: A.pic('logo.webp'), alt: '서여 아너스 CASG HONORS', width: 94, height: 48 })),
+        h('nav', { 'aria-label': '주 메뉴' }, item('', '첫 화면'), !hid('notice') && item('notice', w('notice')), !hid('activity') && item('activity', w('activity')), me.role === 'student' && item('write', '글쓰기'), item('growth', w('growth')), me.role !== 'staff' && !hid('book') && item('book', '성장책'),
           me.role === 'staff' && item('help', '초안 부탁', data.waiting ? h('b', { class: 'count' }, data.waiting) : null)),
-        h('button', { type: 'button', class: 'account', onclick: account }, me.name))),
+        h('button', { type: 'button', class: 'account', 'aria-label': `${me.name}, 내 계정`, onclick: account }, me.name))),
+      view === '' && hero || '',
       h('main', { class: 'wrap', id: 'main' }, content),
-      h('footer', { class: 'foot' }, h('span', {}, '천안서여자중학교 서여 아너스'), h('a', { href: 'admin.html' }, '관리자')));
-    scrollTo(0, 0);
+      h('footer', { class: 'foot' }, h('div', { class: 'foot-in' }, h('span', {}, w('foot')), h('a', { href: 'admin.html' }, '관리자'))));
+    hero = null;
+    $('.top nav [aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    if (!staying) scrollTo(0, 0);
   }
   A.app.frame = frame;
   const loading = () => h('p', { class: 'empty', role: 'status' }, '불러오는 중입니다.');
@@ -66,6 +70,7 @@
   function rolePicker(value, onchange) {
     return h('fieldset', { class: 'roles' }, h('legend', {}, '나는'), Object.entries(A.ROLE).map(([k, name]) => h('label', {}, h('input', { type: 'radio', name: 'role', value: k, checked: k === value, required: true, onchange: () => onchange?.(k) }), h('span', {}, name))));
   }
+  let asked = false;
   function gate(message, mode = 'login') {
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     const error = A.errorLine(), box = h('div', { class: 'gate-box' });
@@ -106,8 +111,12 @@
       show('student');
       return f;
     }
-    const logo = () => h('img', { class: 'gate-logo', src: `${A.BASE}logo.png`, alt: 'CASG HONORS 서여 아너스', width: 240, height: 122 });
-    box.append(logo(), h('p', { class: 'slogan' }, '선택받은 오늘, 가능성을 이끄는 내일'), h('div', { class: 'gate-tabs' }, tab('login', '로그인'), tab('join', '처음이에요')), form, A.DEMO?.gate?.((v) => { $(`input[value=${v.role}]`, form).checked = true; form.elements.name.value = v.name; form.elements.pin.value = v.pin; }) || '', (mode === 'login' && window.appInstall?.('btn wide install')) || '');
+    const logo = () => h('img', { class: 'gate-logo', src: A.pic('logo.webp'), alt: 'CASG HONORS 서여 아너스', width: 240, height: 122 });
+    const slogan = h('p', { class: 'slogan' }), values = h('p', { class: 'values' }), say = (s) => { slogan.textContent = A.word(s, 'slogan'); values.textContent = A.word(s, 'values'); };
+    say(A.front.get());
+    // 관리자가 바꾼 표어가 있는지 한 번만 묻습니다. 예전 서버이거나 연결이 안 되면 그대로 둡니다.
+    if (!asked) { asked = true; api('front').then((s) => { A.front.set(s); document.querySelectorAll('.slogan, .values').forEach((p) => { p.textContent = A.word(s, p.className); }); }, () => {}); }
+    box.append(logo(), slogan, values, h('div', { class: 'gate-tabs' }, tab('login', '로그인'), tab('join', '처음이에요')), form, A.DEMO?.gate?.((v) => { $(`input[value=${v.role}]`, form).checked = true; form.elements.name.value = v.name; form.elements.pin.value = v.pin; }) || '', (mode === 'login' && window.appInstall?.('btn wide install')) || '');
     root.className = 'gate';
     root.replaceChildren(h('main', { id: 'main' }, box), h('a', { class: 'admin-link', href: 'admin.html' }, '관리자'));
     document.title = '서여 아너스';
@@ -137,40 +146,90 @@
     const pick = (key, label, options) => h('label', {}, h('span', { class: 'sr' }, label), h('select', { onchange: (e) => { filter[key] = e.target.value; shown = 12; draw(); } }, options.map(([v, n]) => h('option', { value: v, selected: String(filter[key]) === String(v) }, n))));
     const usedEvents = data.events.filter((e) => live.some((p) => p.eventId === e.id)).reverse();
     const whose = me.role === 'student' ? [['', '모두의 이야기'], [me.id, '내 이야기']] : me.role === 'parent' && me.childId ? [['', '모두의 이야기'], [me.childId, `${me.child}의 이야기`]] : null;
+    hero = top(me, mine);
     frame('', welcome(me, mine),
-      h('section', {}, h('div', { class: 'list-head' }, h('h2', {}, '활동 이야기'), h('div', { class: 'picks' },
+      h('section', { id: 'stories' }, h('div', { class: 'list-head' }, h('h2', {}, w('stories')), h('div', { class: 'picks' },
         whose && pick('who', '누구의 이야기', whose), pick('cohort', '기수(입학연도)', [['', '모든 기수'], ...cohorts.map((c) => [c, A.cohortName(c)])]), pick('event', '행사', [['', '모든 행사'], ...usedEvents.map((e) => [e.id, e.title])]))), list, none, more));
     draw();
   }
+  // 첫머리: 인사와 할 일, 올해의 별길. 별 하나가 행사 하나이고, 이야기를 쓴 행사는 금빛으로 찹니다.
+  function top(me, mine) {
+    const past = data.events.filter((e) => e.date <= data.today && !mine.some((p) => p.eventId === e.id) && A.schoolYear(e.date) === data.year).reverse();
+    let title = `${A.byline(me)}, ${w('welcome')}`, action = null;
+    if (me.role === 'student') {
+      title = past.length ? `${me.name}님, ‘${past[0].title}’에서 ${w('ask')}` : `${me.name}님, ${w('calm')}`;
+      action = past.length ? h('a', { class: 'btn gold', href: `#write/new/${past[0].id}` }, '이야기 쓰기') : h('a', { class: 'btn gold', href: '#growth' }, `나의 ${w('growth')} 보기`);
+    } else if (me.role === 'parent') action = h('a', { class: 'btn gold', href: '#growth' }, me.childId ? `${me.child}의 ${w('growth')} 보기` : `${w('growth')} 보기`);
+    else if (data.waiting) action = h('a', { class: 'btn gold', href: '#help' }, `초안을 기다리는 글 ${data.waiting}편`);
+    return h('section', { class: 'hero' }, h('div', { class: 'hero-in' }, h('h1', {}, title), w('intro') && h('p', { class: 'intro' }, w('intro')), action, !hid('trail') && trail(me)));
+  }
+  function trail(me) {
+    const list = data.events.filter((e) => A.schoolYear(e.date) === data.year).sort((a, b) => a.date.localeCompare(b.date)), n = list.length;
+    if (!n) return null;
+    const whose = me.role === 'student' ? me.id : me.role === 'parent' ? me.childId : '';
+    const wrote = (e) => data.posts.some((p) => p.status === 'published' && p.eventId === e.id && (!whose || p.userId === whose)), next = list.find((e) => e.date >= data.today);
+    // 로고의 곡선처럼 오른쪽으로 갈수록 높아집니다.
+    const at = (i) => { const t = (i + .5) / n; return 100 - 86 * Math.sin(t * Math.PI / 2); };
+    const line = svg('svg', { class: 'trail-line', viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { d: 'M0 100' + Array.from({ length: 41 }, (_, i) => `L${i * 2.5} ${(100 - 86 * Math.sin(i / 40 * Math.PI / 2)).toFixed(2)}`).join('') }));
+    const done = list.filter(wrote).length, held = list.filter((e) => e.date <= data.today).length;
+    return h('div', { class: 'trail' }, h('p', { class: 'trail-note' }, `${data.year}학년도 행사 ${n}개 가운데 ${held}개를 열었고, ${whose === me.id ? '나는 ' : ''}${done}개의 이야기를 남겼습니다.`.replace('개의 이야기', me.role === 'staff' ? '개 행사의 이야기' : '개의 이야기')),
+      h('div', { class: 'trail-sky' }, line, h('ol', {}, list.map((e, i) => {
+        const ok = wrote(e), open = e.date <= data.today, say = `${A.day(e.date)} ${e.title}, ${ok ? '이야기 있음' : open ? '아직 이야기 없음' : '열릴 행사'}`;
+        const li = h('li', { class: ok ? 'on' : open ? 'open' : '' }, ok || open ? h('button', { type: 'button', title: say, 'aria-label': say, onclick: () => pickEvent(e, ok) }, star()) : h('span', { class: 'dot', role: 'img', title: say, 'aria-label': say }, star()),
+          e === next && h('span', { class: i / n < .5 ? 'trail-next' : 'trail-next left' }, h('b', {}, dday(e)), e.title));
+        li.style.top = `${at(i)}%`; li.style.left = `${((i + .5) / n) * 100}%`;
+        return li;
+      }))));
+  }
+  const dday = (e) => { const n = Math.round((Date.parse(e.date) - Date.parse(data.today)) / 864e5); return n ? `D-${n}` : '오늘'; };
+  function pickEvent(e, ok) {
+    if (!ok && data.me.role === 'student') { go(`#write/new/${e.id}`); return; }
+    if (!data.posts.some((p) => p.status === 'published' && p.eventId === e.id)) { toast('이 행사에는 아직 이야기가 없습니다.'); return; }
+    filter.event = e.id; filter.who = ''; filter.cohort = '';
+    staying = true; stories(); staying = false;
+    $('#stories').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
   function welcome(me, mine) {
     const next = data.events.find((e) => e.date >= data.today), unfinished = mine.filter((p) => p.status !== 'published');
-    const past = data.events.filter((e) => e.date <= data.today && !mine.some((p) => p.eventId === e.id) && A.schoolYear(e.date) === data.year).reverse();
-    let title = `${A.byline(me)}, 반갑습니다`, action = null;
-    if (me.role === 'student') {
-      title = past.length ? `${me.name}님, ‘${past[0].title}’에서 무엇을 배웠나요?` : `${me.name}님, 오늘도 한 걸음 성장하고 있어요`;
-      action = past.length ? h('a', { class: 'btn gold', href: `#write/new/${past[0].id}` }, '이야기 쓰기') : h('a', { class: 'btn gold', href: '#growth' }, '나의 성장 기록 보기');
-    } else if (me.role === 'parent') action = h('a', { class: 'btn gold', href: '#growth' }, me.childId ? `${me.child}의 성장 기록 보기` : '성장 기록 보기');
-    else if (data.waiting) action = h('a', { class: 'btn gold', href: '#help' }, `초안을 기다리는 글 ${data.waiting}편`);
+    const row = (name, ...items) => h('section', {}, h('h2', {}, name), h('ul', {}, items.flat().filter(Boolean).map((x) => h('li', {}, x))));
+    const acts = (hid('activity') ? [] : data.activities || []).slice(0, 4);
     return [
-      h('section', { class: 'hello' }, h('div', { class: 'hello-text' }, h('h1', {}, title), action),
-        next && h('p', { class: 'next' }, h('span', {}, next.date === data.today ? '오늘 행사' : '다음 행사'), h('strong', {}, next.title), h('span', {}, `${A.day(next.date)} ${next.place}`))),
-      data.notice && h('p', { class: 'notice' }, h('strong', {}, '알림'), h('span', {}, data.notice)),
-      unfinished.length > 0 && h('section', { class: 'drafts' }, h('h2', {}, '쓰던 글'), unfinished.map((p) => h('a', { href: `#write/${p.id}` }, h('strong', {}, p.title || eventOf(p.eventId)?.title || '제목 없는 글'),
-        h('span', { class: p.helped ? 'tag gold' : 'tag' }, p.status === 'help' ? '선생님이 초안을 준비하고 있어요' : p.helped ? '선생님의 초안이 도착했어요' : '임시 저장')))),
+      h('div', { class: 'boards' },
+        unfinished.length > 0 && row('쓰던 글', unfinished.map((p) => h('a', { href: `#write/${p.id}` }, h('span', {}, p.title || eventOf(p.eventId)?.title || '제목 없는 글'), h('small', { class: p.helped ? 'tag gold' : 'tag' }, p.status === 'help' ? '선생님이 초안을 준비하고 있어요' : p.helped ? '선생님의 초안이 도착했어요' : '임시 저장')))),
+        data.notice && row('알림', h('span', { class: 'pre' }, data.notice)),
+        next && row('다음 행사', h('span', { class: 'line' }, h('span', {}, next.title), h('small', {}, `${A.day(next.date)} ${next.place} · ${dday(next)}`))),
+        !hid('notice') && data.notices?.length > 0 && row(w('notice'), data.notices.slice(0, 3).map((n) => h('a', { href: `#notice/${n.id}` }, h('span', {}, n.title, fresh(n.at) && h('span', { class: 'tag gold' }, 'new')), h('small', {}, A.dayMs(n.at)))))),
+      acts.length > 0 && h('section', { class: 'recent' }, h('div', { class: 'list-head' }, h('h2', {}, w('activity')), h('a', { class: 'text-btn', href: '#activity' }, '모두 보기')), h('div', { class: 'tiles' }, acts.map(tile))),
     ];
   }
+  const fresh = (at) => Date.now() - at < 7 * 86400000;
+  const tile = (n) => h('a', { class: 'tile', href: `#activity/${n.id}` }, h('div', { class: n.photo ? 'card-photo' : 'card-photo none' }, n.photo ? A.photoImg(n.photo) : star(), n.photos > 1 && h('span', { class: 'tag shots-count' }, `사진 ${n.photos}장`)),
+    h('h3', {}, n.title), h('p', {}, h('span', {}, A.day(n.date)), talks(n.comments)));
 
   // ---------- 글 보기 ----------
-  async function readPost(id) {
-    frame('', loading());
-    const r = await api('post', { id }), p = r.post, e = eventOf(p.eventId), me = data.me;
+  // 지난번에 읽은 내용을 먼저 보여 주고, 새로 받은 내용이 다르면 바꿉니다. 댓글을 쓰고 있으면 바꾸지 않습니다.
+  async function quick(key, view, load, draw) {
+    const old = session.note(key), here = location.hash;
+    if (old) draw(old); else frame(view, loading());
+    let now;
+    try { now = await load(); } catch (e) {
+      if (!old || e.status) { session.keepNote(key); throw e; }
+      toast('새 내용을 받지 못해 지난번 내용을 보여 드립니다.'); return;
+    }
+    session.keepNote(key, now);
+    if (location.hash !== here || (old && JSON.stringify(old) === JSON.stringify(now)) || (old && ($('.comment-form textarea')?.value || $('dialog[open]')))) return;
+    staying = !!old; try { draw(now); } finally { staying = false; }
+  }
+  function readPost(id) { return quick(`post:${id}`, '', () => api('post', { id }), (r) => drawPost(id, r)); }
+  function drawPost(id, r) {
+    const p = r.post, e = eventOf(p.eventId), me = data.me;
     if (p.status !== 'published') { go(`#write/${p.id}`); return; }
     document.title = `${p.title} | 서여 아너스`;
     const likes = h('div', { class: 'likes', role: 'group', 'aria-label': '공감' });
-    const drawLikes = (l) => likes.replaceChildren(...LIKES.map((name, i) => h('button', { type: 'button', class: 'like', 'aria-pressed': String(l.mine.includes(i)), onclick: (ev) => run(ev.currentTarget, async () => { drawLikes((await api('react', { id: p.id, kind: i })).likes); stale(); }) }, star(), name, l.counts[i] > 0 && h('b', {}, l.counts[i]))));
+    const drawLikes = (l) => likes.replaceChildren(...LIKES.map((name, i) => h('button', { type: 'button', class: 'like', 'aria-pressed': String(l.mine.includes(i)), onclick: (ev) => run(ev.currentTarget, async () => { r.likes = (await api('react', { id: p.id, kind: i })).likes; drawLikes(r.likes); session.keepNote(`post:${id}`, r); stale(); }) }, star(), name, l.counts[i] > 0 && h('b', {}, l.counts[i]))));
     drawLikes(r.likes);
     frame('', h('article', { class: 'story' },
-      h('a', { class: 'back', href: '#' }, '이야기 목록'),
+      h('a', { class: 'back', href: '#' }, '첫 화면으로'),
       h('header', {}, h('small', { class: 'event' }, `${e?.title || ''} · ${e ? A.day(e.date) : ''}`), h('h1', {}, p.title), h('p', { class: 'by' }, h('strong', {}, p.author.name), p.author.cohort ? h('span', {}, A.cohortName(p.author.cohort)) : '', h('span', {}, `${A.dayMs(p.at)} 올림`)), p.hidden && h('p', { class: 'tag warn' }, me.role === 'staff' ? '숨긴 글입니다. 교직원과 글쓴이에게만 보입니다.' : '선생님이 잠시 숨긴 글입니다. 담당 선생님께 확인해 주세요.')),
       photosOf(p.photos, `${p.author.name} 학생이 올린 활동 사진`),
       h('div', { class: 'prose' }, p.body.split(/\n+/).map((t) => h('p', {}, t))),
@@ -180,20 +239,20 @@
       h('div', { class: 'tools' }, p.mine && h('a', { class: 'btn', href: `#write/${p.id}` }, '고치기'),
         p.mine && h('button', { type: 'button', class: 'btn danger', onclick: async (ev) => { const b = ev.currentTarget; if (await A.ask('글을 지울까요?', '사진, 댓글, 공감도 함께 지워지며 되돌릴 수 없습니다.', '지우기', true)) run(b, async () => { await api('post/delete', { id: p.id }); await refresh(); toast('글을 지웠습니다.'); go('#'); }); } }, '지우기'),
         me.role === 'staff' && h('button', { type: 'button', class: 'btn', onclick: (ev) => run(ev.currentTarget, async () => { await api('post/hide', { id: p.id, hidden: !p.hidden }); await refresh(); toast(p.hidden ? '글을 다시 보이게 했습니다.' : '글을 숨겼습니다.'); route(); }) }, p.hidden ? '다시 보이기' : '이 글 숨기기'))),
-    talk(p.id, r.comments, '글에서 좋았던 점이나 응원의 말을 남겨 주세요.'));
+    talk(p.id, r.comments, '글에서 좋았던 점이나 응원의 말을 남겨 주세요.', (list) => { r.comments = list; session.keepNote(`post:${id}`, r); }));
   }
   function photosOf(ids, name) {
     return ids.length > 0 && h('div', { class: `photos ${ids.length > 4 ? 'many' : `n${ids.length}`}` }, ids.map((x, i) => h('button', { type: 'button', 'aria-label': `사진 ${i + 1} 크게 보기`, onclick: () => zoom(x) }, A.photoImg(x, `${name} ${i + 1}`, true))));
   }
   // 댓글 : 이야기, 공지사항, 활동 기록이 함께 씁니다.
-  function talk(id, first, placeholder) {
+  function talk(id, first, placeholder, keep) {
     const me = data.me, comments = h('div', { class: 'comments' });
     const drawComments = (list) => comments.replaceChildren(h('h2', {}, `댓글 ${list.length}`), ...list.map((c) => h('article', { class: `comment ${c.by.role}` },
       h('header', {}, h('strong', {}, c.by.name), h('span', { class: `role ${c.by.role}` }, A.ROLE[c.by.role] || '회원'), h('time', {}, A.clock(c.at)),
-        (c.mine || me.role === 'staff') && h('button', { type: 'button', class: 'text-btn', onclick: async (ev) => { const b = ev.currentTarget; if (await A.ask('댓글을 지울까요?', '지운 댓글은 되돌릴 수 없습니다.', '지우기', true)) run(b, async () => { drawComments((await api('comment/delete', { id: c.id })).comments); stale(); }); } }, '지우기')),
+        (c.mine || me.role === 'staff') && h('button', { type: 'button', class: 'text-btn', onclick: async (ev) => { const b = ev.currentTarget; if (await A.ask('댓글을 지울까요?', '지운 댓글은 되돌릴 수 없습니다.', '지우기', true)) run(b, async () => { const left = (await api('comment/delete', { id: c.id })).comments; keep(left); drawComments(left); stale(); }); } }, '지우기')),
       h('p', {}, c.body))));
     const area = h('textarea', { rows: 3, maxlength: 500, required: true, placeholder, 'aria-label': '댓글' }), send = h('button', { class: 'btn main' }, '댓글 남기기');
-    const form = h('form', { class: 'comment-form', onsubmit: (ev) => { ev.preventDefault(); run(send, async () => { const out = await api('comment', { id, body: area.value }); area.value = ''; drawComments(out.comments); stale(); }); } }, area, send);
+    const form = h('form', { class: 'comment-form', onsubmit: (ev) => { ev.preventDefault(); run(send, async () => { const out = await api('comment', { id, body: area.value }); area.value = ''; keep(out.comments); drawComments(out.comments); stale(); }); } }, area, send);
     drawComments(first);
     return h('section', { class: 'talk' }, comments, form);
   }
@@ -207,25 +266,23 @@
   }
   const talks = (n) => h('span', {}, `댓글 ${n}`);
   function notice(id) {
-    if (id) return readBoard(id, 'notice', '공지사항 목록', '궁금한 점이나 의견을 남겨 주세요.');
-    return board('notices', (list) => frame('notice', h('h1', {}, '공지사항'),
-      list.length ? h('div', { class: 'notices' }, list.map((n) => h('a', { href: `#notice/${n.id}` }, h('div', {}, h('h2', {}, n.title, Date.now() - n.at < 7 * 86400000 && h('span', { class: 'tag gold' }, 'new')), h('p', {}, n.excerpt)), h('div', { class: 'meta' }, h('time', {}, A.dayMs(n.at)), talks(n.comments))))) : h('p', { class: 'empty' }, '아직 올라온 공지사항이 없습니다.')));
+    if (id) return readBoard(id, 'notice', `${w('notice')} 목록`, '궁금한 점이나 의견을 남겨 주세요.');
+    return board('notices', (list) => frame('notice', h('h1', {}, w('notice')),
+      list.length ? h('div', { class: 'notices' }, list.map((n) => h('a', { href: `#notice/${n.id}` }, h('div', {}, h('h2', {}, n.title, fresh(n.at) && h('span', { class: 'tag gold' }, 'new')), h('p', {}, n.excerpt)), h('div', { class: 'meta' }, h('time', {}, A.dayMs(n.at)), talks(n.comments))))) : h('p', { class: 'empty' }, '아직 올라온 공지사항이 없습니다.')));
   }
   function activity(id) {
-    if (id) return readBoard(id, 'activity', '활동 기록 목록', '활동하며 느낀 점이나 응원의 말을 남겨 주세요.');
-    return board('activities', (list) => frame('activity', h('h1', {}, '활동 기록'), h('p', { class: 'hint' }, '사진을 누르면 활동 내용과 댓글을 볼 수 있습니다.'),
-      list.length ? h('div', { class: 'cards gallery' }, list.map((n) => h('a', { class: 'card', href: `#activity/${n.id}` },
-        h('div', { class: n.photo ? 'card-photo' : 'card-photo none' }, n.photo ? A.photoImg(n.photo) : star(), n.photos > 1 && h('span', { class: 'tag shots-count' }, `사진 ${n.photos}장`)),
-        h('div', { class: 'card-text' }, h('h2', {}, n.title), h('div', { class: 'card-foot' }, h('span', {}, A.day(n.date)), talks(n.comments)))))) : h('p', { class: 'empty' }, '아직 올라온 활동 기록이 없습니다.')));
+    if (id) return readBoard(id, 'activity', `${w('activity')} 목록`, '활동하며 느낀 점이나 응원의 말을 남겨 주세요.');
+    return board('activities', (list) => frame('activity', h('h1', {}, w('activity')), h('p', { class: 'hint' }, '사진을 누르면 활동 내용과 댓글을 볼 수 있습니다.'),
+      list.length ? h('div', { class: 'tiles many' }, list.map(tile)) : h('p', { class: 'empty' }, '아직 올라온 활동 기록이 없습니다.')));
   }
-  async function readBoard(id, view, back, placeholder) {
-    frame(view, loading());
-    const r = await api('board', { id }), b = r.board;
+  function readBoard(id, view, back, placeholder) { return quick(`board:${id}`, view, () => api('board', { id }), (r) => drawBoard(r, view, back, placeholder)); }
+  function drawBoard(r, view, back, placeholder) {
+    const b = r.board;
     document.title = `${b.title} | 서여 아너스`;
     frame(view, h('article', { class: 'story' }, h('a', { class: 'back', href: `#${view}` }, back),
       h('header', {}, h('h1', {}, b.title), h('p', { class: 'by' }, h('span', {}, b.date ? `활동한 날 ${A.day(b.date)}` : `${A.dayMs(b.at)} 올림`))),
       photosOf(b.photos, `${b.title} 사진`), h('div', { class: 'prose' }, b.body.split(/\n+/).map((t) => h('p', {}, t)))),
-    talk(b.id, r.comments, placeholder));
+    talk(b.id, r.comments, placeholder, (list) => { r.comments = list; session.keepNote(`board:${b.id}`, r); }));
   }
   // 글쓴이, 연결된 보호자, 교직원에게만 보이는 부분
   function inside(p) {
@@ -245,17 +302,17 @@
   async function growth(id) {
     const me = data.me;
     if (me.role === 'staff' && !id) return pickStudent();
-    frame('growth', loading());
-    let r;
-    try { r = await api('growth', { id }); } catch (e) {
+    try { await quick(`growth:${id || ''}`, 'growth', () => api('growth', { id }), drawGrowth); } catch (e) {
       if (e.status !== 404) throw e;
-      frame('growth', h('h1', {}, '성장 기록'), h('p', { class: 'empty' }, e.message)); return;
+      frame('growth', h('h1', {}, w('growth')), h('p', { class: 'empty' }, e.message));
     }
-    const s = r.student, rows = r.posts.map((p) => ({ p, e: eventOf(p.eventId) })).filter((x) => x.e).sort((a, b) => a.e.date.localeCompare(b.e.date));
+  }
+  function drawGrowth(r) {
+    const me = data.me, s = r.student, rows = r.posts.map((p) => ({ p, e: eventOf(p.eventId) })).filter((x) => x.e).sort((a, b) => a.e.date.localeCompare(b.e.date));
     const years = [...new Set(rows.map((x) => A.schoolYear(x.e.date)))];
     const done = new Set(rows.map((x) => x.p.eventId)), held = data.events.filter((e) => e.date <= data.today && A.schoolYear(e.date) >= s.cohort && (years.includes(A.schoolYear(e.date)) || A.schoolYear(e.date) === data.year));
     frame('growth', me.role === 'staff' && h('a', { class: 'back', href: '#growth' }, '학생 목록'),
-      h('header', { class: 'grow-head' }, h('div', {}, h('h1', {}, `${s.name}의 성장 기록`), h('p', { class: 'hint' }, A.cohortName(s.cohort))),
+      h('header', { class: 'grow-head' }, h('div', {}, h('h1', {}, `${s.name}의 ${w('growth')}`), h('p', { class: 'hint' }, A.cohortName(s.cohort))),
         h('dl', { class: 'facts' }, [['기록한 행사', `${done.size}회`], ['받은 공감', r.likes], ['받은 댓글', r.comments]].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))))),
       rows.length ? [h('section', { class: 'panel' }, h('h2', {}, '스스로 돌아본 나'), h('p', { class: 'hint' }, '행사마다 별 다섯 개로 매긴 자기 점검입니다. 왼쪽이 처음, 오른쪽이 최근입니다.'), h('div', { class: 'charts' }, CASG.map((c, i) => chart(c, rows.map((x) => ({ v: x.p.marks?.[i] || 0, name: x.e.title }))))))] : h('p', { class: 'empty' }, '아직 올린 이야기가 없습니다.'),
       h('section', { class: 'path' }, h('h2', {}, '걸어온 길'), held.map((e) => {
@@ -272,13 +329,13 @@
     if (at.length > 1) g.append(svg('polyline', { points: at.map((p) => `${p.x},${y(p.v)}`).join(' '), class: 'line' }));
     for (const p of at) { const t = svg('title', {}); t.textContent = `${p.name}: ${p.v}점`; g.append(svg('path', { d: 'M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2Z', transform: `translate(${p.x} ${y(p.v)})`, class: 'dot' }, t)); }
     const last = at[at.length - 1];
-    return h('figure', {}, h('figcaption', {}, h('strong', {}, c.ko), h('small', {}, c.en), last && h('b', {}, `최근 ${last.v}점`)), g);
+    return h('figure', {}, h('figcaption', {}, h('i', { class: 'patch', 'aria-hidden': 'true' }, c.key), h('strong', {}, c.ko), h('small', {}, c.en), last && h('b', {}, `최근 ${last.v}점`)), g);
   }
   function pickStudent() {
     const box = h('div', {}), cohorts = [...new Set(data.students.map((s) => s.cohort))];
     const wrote = (id) => data.posts.filter((p) => p.userId === id && p.status === 'published').length;
     box.append(...cohorts.map((c) => h('section', {}, h('h2', {}, A.cohortName(c)), h('div', { class: 'students' }, data.students.filter((s) => s.cohort === c).map((s) => h('a', { href: `#growth/${s.id}` }, h('strong', {}, s.name), h('span', {}, `이야기 ${wrote(s.id)}편`)))))));
-    frame('growth', h('h1', {}, '성장 기록'), h('p', { class: 'hint' }, '학생을 고르면 활동 이야기, 배운 것, 자기 점검의 변화를 볼 수 있습니다.'), data.students.length ? [box, written()] : h('p', { class: 'empty' }, '승인된 학생이 없습니다.'));
+    frame('growth', h('h1', {}, w('growth')), h('p', { class: 'hint' }, '학생을 고르면 활동 이야기, 배운 것, 자기 점검의 변화를 볼 수 있습니다.'), data.students.length ? [box, written()] : h('p', { class: 'empty' }, '승인된 학생이 없습니다.'));
   }
   // 이번 학년도에 지난 행사마다 누가 이야기를 올렸는지 보여 줍니다(교직원).
   function written() {
@@ -295,7 +352,7 @@
   // ---------- 화면 옮기기 ----------
   let old = false;
   const stale = () => { old = true; }; // 공감, 댓글 수가 바뀌면 목록으로 돌아갈 때 새로 받습니다
-  function take(v) { data = v; session.home = v; old = false; }
+  function take(v) { data = v; A.front.set(v.site); session.home = v; old = false; }
   async function refresh() { take(await api('home')); }
   let turn = 0;
   async function route() {
@@ -314,15 +371,26 @@
   addEventListener('hashchange', () => { if (A.app.leaving?.()) route(); });
   A.app.leaving = () => true;
   A.app.route = route;
+  // 화면을 10분 넘게 두었다가 돌아오면 새 내용을 받습니다. 글을 쓰거나 창을 열어 둔 때는 그대로 둡니다.
+  let left = 0;
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) { left = Date.now(); return; }
+    if (!data || !left || Date.now() - left < 600000 || location.hash || $('dialog[open]')) return;
+    left = 0;
+    try { const before = JSON.stringify(data); await refresh(); if (JSON.stringify(data) !== before && !location.hash) { staying = true; stories(); staying = false; } } catch (e) { if (e.status === 401) out('로그인 기간이 지났습니다. 다시 로그인해 주세요.'); }
+  });
 
   A.app.start = async () => {
     if (!session.token) { gate(); return; }
     data = session.home; // 지난번 목록을 먼저 보여 주고 새로 받습니다
-    const quick = data && !location.hash;
-    if (quick) stories(); else root.replaceChildren(loading());
-    try { const before = JSON.stringify(data); await refresh(); if (!quick || (JSON.stringify(data) !== before && !location.hash)) await route(); } catch (e) {
+    const saved = !!data, place = location.hash;
+    if (saved) route(); else root.replaceChildren(loading());
+    try {
+      const before = JSON.stringify(data); await refresh();
+      if (!saved) await route(); else if (JSON.stringify(data) !== before && !place && !location.hash) { staying = true; stories(); staying = false; }
+    } catch (e) {
       if (e.status === 401) out('로그인 기간이 지났습니다. 다시 로그인해 주세요.');
-      else if (quick) toast(e.message); else root.replaceChildren(h('p', { class: 'empty', role: 'alert' }, e.message));
+      else if (saved) toast('새 내용을 받지 못해 지난번 화면을 보여 드립니다.'); else root.replaceChildren(h('p', { class: 'empty', role: 'alert' }, e.message, ' ', h('button', { type: 'button', class: 'btn', onclick: () => location.reload() }, '다시 시도')));
     }
   };
 })();

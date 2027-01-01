@@ -97,8 +97,13 @@ ${memo}${best.length ? `\n- 스스로 잘했다고 느낀 점: ${best.join(', ')
     if (!open.length) { app.frame('write', h('h1', {}, '이야기 쓰기'), h('p', { class: 'empty' }, `아직 열린 행사가 없습니다.${d.events[0] ? ` 첫 행사는 ${A.day(d.events[0].date)} ${d.events[0].title}입니다.` : ''}`)); return; }
     if (!p.eventId || !open.some((e) => e.id === p.eventId)) p.eventId = (open.find((e) => !d.posts.some((x) => x.userId === d.me.id && x.eventId === e.id)) || open[0]).id;
     const live = p.status === 'published';
-    let dirty = false;
-    const touch = () => { dirty = true; };
+    // 쓰던 글은 이 기기에도 저절로 보관합니다. 창이 꺼져도 다시 열면 이어 쓸 수 있고, 저장하거나 로그아웃하면 지웁니다.
+    const KEY = `write:${id && id !== 'new' ? id : 'new'}`, kept = A.session.note(KEY), again = !!kept && (!eventId || kept.eventId === eventId) && open.some((e) => e.id === kept.eventId);
+    if (again) p = { ...p, ...kept, id: p.id || kept.id, status: p.status };
+    let dirty = again, later = 0;
+    const note = () => { clearTimeout(later); if (dirty) A.session.keepNote(KEY, { id: p.id, eventId: p.eventId, title: p.title, body: p.body, answers: p.answers, marks: p.marks, photos: p.photos, ai: p.ai, book: p.book }); };
+    const touch = () => { dirty = true; clearTimeout(later); later = setTimeout(note, 400); };
+    const forget = () => { clearTimeout(later); dirty = false; A.session.keepNote(KEY); };
     const area = (value, max, rows, set, extra) => h('textarea', { value, maxlength: max, rows, oninput: (e) => { set(e.target.value); touch(); }, ...extra });
 
     // 1. 행사와 사진
@@ -137,6 +142,7 @@ ${memo}${best.length ? `\n- 스스로 잘했다고 느낀 점: ${best.join(', ')
       try {
         const r = await api('save', { id: p.id || undefined, eventId: p.eventId, title: p.title, body: p.body, answers: p.answers, marks: p.marks, photos: p.photos, ai: p.ai, book: p.book, mode });
         p.id = r.id; if (!quiet || mode !== 'draft') p.status = r.status;
+        if (!dirty) forget();
         if (quiet) { app.refresh().catch(() => {}); return; }
       } catch (e) { dirty = true; throw e; }
       await app.refresh();
@@ -149,6 +155,7 @@ ${memo}${best.length ? `\n- 스스로 잘했다고 느낀 점: ${best.join(', ')
     }, error) }, live ? '고친 내용 올리기' : '이야기 올리기');
 
     app.frame('write', h('div', { class: 'write' }, h('h1', {}, live ? '이야기 고치기' : '이야기 쓰기'),
+      again && h('p', { class: 'notice' }, h('span', {}, '저장하지 않고 나간 글을 되살렸습니다. 이어서 쓰고 꼭 저장해 주세요.'), h('button', { type: 'button', class: 'text-btn', onclick: async () => { if (await A.ask('되살린 글을 버릴까요?', '이 기기에만 있던 내용이 사라집니다.', '버리기', true)) { forget(); write(id, eventId); } } }, '버리고 다시 열기')),
       p.status === 'help' && h('p', { class: 'notice' }, h('strong', {}, '초안을 기다리는 중'), h('span', {}, '선생님이 초안을 준비하고 있어요. 지금 고쳐서 임시 저장하면 부탁이 취소됩니다.')),
       p.helped && h('p', { class: 'notice' }, h('strong', {}, '초안이 도착했어요'), h('span', {}, '3단계의 글을 읽고 내 말로 고친 다음 올려 주세요.')),
       h('section', { class: 'step' }, h('h2', {}, h('i', {}, '1'), '행사와 사진'), h('label', { class: 'field' }, h('span', {}, '참여한 행사'), picker), guide, photos.nodes, h('p', { class: 'hint' }, '친구 얼굴이 나온 사진은 올려도 되는지 친구에게 먼저 물어봐 주세요.')),
@@ -168,7 +175,7 @@ ${memo}${best.length ? `\n- 스스로 잘했다고 느낀 점: ${best.join(', ')
     app.leaving = () => {
       if (!dirty || location.hash === here) { if (location.hash !== here) app.leaving = () => true; return true; }
       const to = location.hash; history.replaceState(null, '', here);
-      A.ask('저장하지 않고 나갈까요?', '쓰던 내용이 사라집니다. 이어 쓰려면 취소하고 임시 저장을 눌러 주세요.', '나가기', true).then((ok) => { if (ok) { dirty = false; app.leaving = () => true; app.go(to || '#'); if (!to) { history.replaceState(null, '', location.pathname + location.search); app.route(); } } });
+      A.ask('저장하지 않고 나갈까요?', '쓰던 내용이 사라집니다. 이어 쓰려면 취소하고 임시 저장을 눌러 주세요.', '나가기', true).then((ok) => { if (ok) { forget(); app.leaving = () => true; app.go(to || '#'); if (!to) { history.replaceState(null, '', location.pathname + location.search); app.route(); } } });
       return false;
     };
     onbeforeunload = (e) => { if (dirty && $('.write')) e.preventDefault(); };

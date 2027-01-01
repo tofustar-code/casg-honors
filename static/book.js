@@ -100,7 +100,7 @@
     const flowPage = (head) => { const body = h('div', { class: 'flow' }); page('body', h('div', { class: 'run' }, h('span', {}, v.title), h('span', {}, head)), body, h('div', { class: 'no' }, n + 1)); return body; };
     const over = (body) => body.scrollHeight > body.clientHeight + 1;
 
-    page('cover', h('div', { class: 'ribs' }), h('img', { src: `${A.BASE}logo.png`, alt: 'CASG HONORS', class: 'cover-logo' }), h('div', { class: 'cover-title' }, h('p', {}, year), h('h1', {}, v.title)), h('div', { class: 'cover-foot' }, h('p', {}, 'Dream Bigger, Together'), h('strong', {}, '천안서여자중학교 서여 아너스')), h('div', { class: 'ribs' }));
+    page('cover', h('div', { class: 'ribs' }), h('img', { src: A.pic('logo.png'), alt: 'CASG HONORS', class: 'cover-logo' }), h('div', { class: 'cover-title' }, h('p', {}, year), h('h1', {}, v.title)), h('div', { class: 'cover-foot' }, h('p', {}, 'Dream Bigger, Together'), h('strong', {}, '천안서여자중학교 서여 아너스')), h('div', { class: 'ribs' }));
     page('blank');
     // 글 하나가 넘치면 낱말 사이에서 끊어 다음 쪽으로 넘깁니다.
     let body, head;
@@ -139,7 +139,7 @@
       // 댓글 때문에 새 쪽이 생기지 않도록 남은 자리에만 싣습니다.
       if (v.talk) for (const c of p.comments.slice(0, 3)) { const line = h('p', { class: 'cheer' }, h('b', {}, A.byline(c.by)), c.body); body.append(line); if (over(body)) { line.remove(); break; } }
     }
-    page('imprint', h('div', {}, h('img', { src: `${A.BASE}emblem.png`, alt: '' }), h('h2', {}, v.title), h('dl', {}, [['학년도', year], ['펴낸 날', A.day(app.data.today)], ['펴낸 곳', '천안서여자중학교'], v.editor && ['엮은이', v.editor], ['글과 사진', [...new Set(items.map((p) => p.author.name))].join(', ')]].filter(Boolean).map(([k, t]) => h('div', {}, h('dt', {}, k), h('dd', {}, t)))),
+    page('imprint', h('div', {}, h('img', { src: A.pic('emblem.png'), alt: '' }), h('h2', {}, v.title), h('dl', {}, [['학년도', year], ['펴낸 날', A.day(app.data.today)], ['펴낸 곳', '천안서여자중학교'], v.editor && ['엮은이', v.editor], ['글과 사진', [...new Set(items.map((p) => p.author.name))].join(', ')]].filter(Boolean).map(([k, t]) => h('div', {}, h('dt', {}, k), h('dd', {}, t)))),
       h('p', {}, '이 책의 글과 사진은 학생의 동의를 받아 실었습니다.', items.some((p) => p.ai) ? ' 일부 글은 학생의 활동 기록을 바탕으로 제미나이의 도움을 받아 다듬었습니다.' : '')));
     await Promise.all([...box.querySelectorAll('img')].map((i) => i.complete || new Promise((ok) => { i.onload = i.onerror = ok; })));
     if (lost) toast(`사진 ${lost}장을 받지 못해 빼고 만들었습니다. 다시 미리 보기를 눌러 주세요.`);

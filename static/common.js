@@ -2,7 +2,8 @@
 (() => {
   'use strict';
   const cfg = window.CASG_CONFIG || {};
-  const BASE = new URL('.', document.currentScript.src).href;
+  const BASE = new URL('.', document.currentScript.src).href, V = new URL(document.currentScript.src).search; // V: 주소 뒤의 ?v= 값
+  const pic = (name) => BASE + name + V; // 로고 그림
   const DEMO = window.CASG_DEMO || null; // 체험판에서만 있습니다
 
   // 다른 사이트가 이 화면을 몰래 끼워 넣지 못하게 합니다.
@@ -36,7 +37,7 @@
   const star = (cls = 'star') => svg('svg', { viewBox: '0 0 24 24', class: cls, 'aria-hidden': 'true' }, svg('path', { d: 'M12 0 14.6 9.4 24 12 14.6 14.6 12 24 9.4 14.6 0 12 9.4 9.4Z' }));
 
   // ---------- 이 기기에 남기는 것 ----------
-  const KEY = 'casg-token', HOME = 'casg-home', ADMIN = 'casg-admin';
+  const KEY = 'casg-token', HOME = 'casg-home', ADMIN = 'casg-admin', NOTES = 'casg-notes', PHOTO_BOX = 'casg-photos';
   const box = {
     get(store, k) { try { return store.getItem(k) || ''; } catch { return ''; } },
     set(store, k, v) { try { if (v) store.setItem(k, v); else store.removeItem(k); } catch { /* 저장 공간 없음 */ } },
@@ -44,12 +45,52 @@
   const session = {
     get token() { return box.get(sessionStorage, KEY) || box.get(localStorage, KEY); },
     save(token, keep) { this.clear(); box.set(keep ? localStorage : sessionStorage, KEY, token); },
-    clear() { for (const s of [localStorage, sessionStorage]) { box.set(s, KEY); box.set(s, HOME); } },
+    clear() { for (const s of [localStorage, sessionStorage]) { box.set(s, KEY); box.set(s, HOME); box.set(s, NOTES); } dropPhotos(); },
     get store() { return box.get(sessionStorage, KEY) ? sessionStorage : localStorage; },
     // 화면을 바로 보여 주려고 마지막 목록을 보관합니다. 로그아웃하면 지웁니다.
     get home() { try { return JSON.parse(box.get(this.store, HOME)); } catch { return null; } },
     set home(v) { if (this.token) box.set(this.store, HOME, JSON.stringify(v)); },
+    // 읽은 글도 최근 40개까지 보관해, 다시 열 때 서버를 기다리지 않습니다.
+    note(key) { try { return JSON.parse(box.get(this.store, NOTES))[key] || null; } catch { return null; } },
+    keepNote(key, v) {
+      if (!this.token) return;
+      let all = {};
+      try { all = JSON.parse(box.get(this.store, NOTES)) || {}; } catch { /* 처음 */ }
+      delete all[key]; if (v) all[key] = v;
+      const keys = Object.keys(all); for (const k of keys.slice(0, Math.max(0, keys.length - 40))) delete all[k];
+      box.set(this.store, NOTES, JSON.stringify(all));
+    },
   };
+  // 자동 로그인을 고른 기기에서는 받은 사진을 30일 동안 보관합니다. 로그아웃하면 모두 지웁니다.
+  const MONTH = 30 * 864e5;
+  function dropPhotos() { try { caches.delete(PHOTO_BOX).catch(() => {}); } catch { /* 지원하지 않는 브라우저 */ } }
+  const openPhotos = async () => { try { return !DEMO && window.CASG.PHOTOS === 'photos' && box.get(localStorage, KEY) && !box.get(sessionStorage, KEY) ? await caches.open(PHOTO_BOX) : null; } catch { return null; } };
+  const photoKey = (kind, id) => new URL(`${kind}/${encodeURIComponent(id)}`, location.href).href;
+  async function savedPhoto(kind, id) {
+    try {
+      const b = await openPhotos(), r = await b?.match(photoKey(kind, id));
+      if (!r) return '';
+      if (Date.now() - +r.headers.get('x-at') < MONTH) return await r.text();
+      b.delete(photoKey(kind, id));
+    } catch { /* 서버에서 받습니다 */ }
+    return '';
+  }
+  async function storePhoto(kind, id, data) {
+    try {
+      const token = session.token, b = await openPhotos();
+      if (b && token && token === session.token) await b.put(photoKey(kind, id), new Response(data, { headers: { 'x-at': String(Date.now()) } }));
+    } catch { /* 저장 공간이 부족하면 건너뜁니다 */ }
+  }
+  // 오래된 사진과 500장이 넘는 사진을 한가할 때 지웁니다.
+  async function tidyPhotos() {
+    try {
+      const b = await openPhotos(); if (!b) return;
+      const all = await b.keys();
+      for (const k of all.slice(0, Math.max(0, all.length - 500))) await b.delete(k);
+      for (const k of all.slice(-500)) { const r = await b.match(k); if (r && Date.now() - +r.headers.get('x-at') > MONTH) await b.delete(k); }
+    } catch { /* 다음에 다시 */ }
+  }
+  setTimeout(tidyPhotos, 15000);
   const admin = { get token() { return box.get(sessionStorage, ADMIN); }, set token(v) { box.set(sessionStorage, ADMIN, v); } };
 
   function deviceName() {
@@ -60,8 +101,9 @@
   }
 
   // ---------- 서버 요청 ----------
-  const READS = new Set(['home', 'post', 'photos', 'growth', 'book', 'help/list', 'board', 'admin/state', 'admin/logs', 'admin/comments', 'admin/photos', 'admin/book']);
+  const READS = new Set(['front', 'home', 'post', 'photos', 'growth', 'book', 'help/list', 'board', 'admin/state', 'admin/logs', 'admin/comments', 'admin/photos', 'admin/book']);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const limit = (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }; // 응답이 끝내 오지 않으면 멈추고 알려 줍니다
   const problem = (message, status) => Object.assign(new Error(message), { status });
   async function api(action, body = {}) {
     if (/login$/.test(action)) body = { ...body, device: deviceName() };
@@ -72,7 +114,7 @@
       try {
         if (DEMO) data = await DEMO.call(payload);
         else {
-          const res = await fetch(cfg.SERVER, { method: 'POST', body: payload, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', referrerPolicy: 'no-referrer' });
+          const res = await fetch(cfg.SERVER, { signal: limit(READS.has(action) ? 60000 : 300000), method: 'POST', body: payload, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', referrerPolicy: 'no-referrer' });
           data = await res.json();
         }
       } catch {
@@ -103,7 +145,7 @@
   function photo(id, full) {
     const kind = full ? 'full' : 'thumb', key = `${kind}:${id}`;
     if (!pics.has(key)) {
-      const p = new Promise((done, fail) => { queue[kind].push({ id, done, fail }); timer ||= setTimeout(pump, 30); });
+      const p = savedPhoto(kind, id).then((saved) => saved || new Promise((done, fail) => { queue[kind].push({ id, done, fail }); timer ||= setTimeout(pump, 30); }).then((d) => { storePhoto(kind, id, d); return d; }));
       p.catch(() => pics.delete(key));
       pics.set(key, p);
     }
@@ -207,6 +249,21 @@
   const pinField = (label, name, auto) => h('label', { class: 'field' }, h('span', {}, label), h('input', { name, class: 'pin', type: 'password', inputmode: 'numeric', pattern: '\\d{4}', maxlength: 4, autocomplete: auto, required: true, title: '숫자 4자리' }));
   const errorLine = () => h('p', { class: 'error', role: 'alert', hidden: true });
 
+  // 관리자가 바꿀 수 있는 글 : [기본 글, 이름, 설명]. 최대 글자 수는 서버(Code.gs의 SITE)와 같게 둡니다.
+  const WORDS = {
+    slogan: ['선택받은 오늘, 가능성을 이끄는 내일', '표어', '로그인 화면의 로고 아래에 나옵니다.', 40],
+    values: ['Curiosity · Ambition · Self-leadership · Growth', '표어 아래 글', '', 60],
+    ask: ['무엇을 배웠나요?', '이야기를 부탁하는 말', '아직 이야기를 쓰지 않은 학생에게 ‘행사 이름에서’ 뒤에 이어 나옵니다.', 40],
+    calm: ['오늘도 한 걸음 성장하고 있어요', '다 쓴 학생에게 하는 말', '학생 이름 뒤에 이어 나옵니다.', 60],
+    welcome: ['반갑습니다', '보호자와 교직원에게 하는 말', '이름 뒤에 이어 나옵니다.', 40],
+    intro: ['', '첫 화면 소개 글', '인사 아래에 나옵니다. 비우면 나오지 않습니다.', 120],
+    stories: ['활동 이야기', '이야기 목록', '', 12], notice: ['공지사항', '공지사항', '', 12], activity: ['활동 기록', '활동 기록', '', 12], growth: ['성장 기록', '성장 기록', '', 12],
+    foot: ['천안서여자중학교 서여 아너스', '맨 아래 글', '', 60],
+  };
+  const word = (site, key) => site?.[key] || WORDS[key][0];
+  const FRONT = 'casg-front';
+  const front = { get: () => { try { return JSON.parse(box.get(localStorage, FRONT)) || {}; } catch { return {}; } }, set: (v) => box.set(localStorage, FRONT, JSON.stringify({ slogan: v?.slogan || '', values: v?.values || '' })) };
+
   // PHOTOS: 사진을 받는 요청 이름. 관리자 화면에서는 'admin/photos'로 바꿉니다.
-  window.CASG = { PHOTOS: 'photos', photoPicker, cfg, BASE, DEMO, $, h, svg, star, session, admin, api, photo, photoImg, keepPhoto, shrink, toast, dialog, ask, run, ROLE, day, dayMs, clock, schoolYear, cohortName, byline, pinField, errorLine };
+  window.CASG = { PHOTOS: 'photos', WORDS, word, front, photoPicker, cfg, BASE, V, pic, DEMO, $, h, svg, star, session, admin, api, photo, photoImg, keepPhoto, shrink, toast, dialog, ask, run, ROLE, day, dayMs, clock, schoolYear, cohortName, byline, pinField, errorLine };
 })();
