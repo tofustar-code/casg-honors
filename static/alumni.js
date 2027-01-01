@@ -1,0 +1,15 @@
+// 졸업생: 졸업한 뒤에도 함께할지 본인이 정하고, 근황과 후배에게 보일 소개를 적습니다.
+import { api, ask, btn, cohortName, dayMs, errorLine, field, h, run, tick, toast, word, wordList } from './core.js?v=20270101c';
+
+export function alumniPage(app) {
+  const d = app.data, me = d.me, on = me.stay > 0, a = me.alum || { can: [] }, can = wordList(d.site, 'gradCan'), error = errorLine(), menu = d.menus.find((m) => m.type === 'alumni' && !m.hidden);
+  const send = async (body, words) => { app.setHome((await api('alumni/me', body)).home); toast(words); app.redraw(); };
+  const stop = btn('그만하고 계정 정리 부탁하기', async (b) => { if (await ask('계정 정리 부탁하기', '담당 선생님께 계정을 지워 달라고 부탁합니다. 적어 둔 근황과 연락처는 바로 지웁니다. 선생님이 지우기 전까지는 다시 마음을 바꿀 수 있습니다.', '부탁하기', true)) run(b, () => send({ stay: false }, '담당 선생님께 부탁했습니다.')); }, 'text');
+  const ask1 = () => h('section', { class: 'step' }, me.stay < 0 && h('p', { class: 'note' }, '계정 정리를 부탁했습니다. 담당 선생님이 확인하면 글과 기록을 지웁니다. 계속 함께하고 싶으면 아래에서 동의해 주세요.'), h('p', {}, word(d.site, 'gradAsk')), h('details', { class: 'privacy', open: true }, h('summary', {}, '개인정보 안내'), h('p', {}, word(d.site, 'privacyGrad'))), h('form', { onsubmit: (e) => { e.preventDefault(); run(e.submitter, async () => { if (!e.target.ok.checked) throw new Error('안내를 읽고 동의에 표시해 주세요.'); await send({ stay: true }, '고맙습니다. 계속 함께해요.'); }, error); } }, tick('안내를 읽었고, 졸업한 뒤에도 이어서 함께하는 데 동의합니다', 'ok', false), error, h('div', { class: 'actions' }, me.stay === 0 && stop, h('button', { class: 'btn sun' }, '이어서 함께하기'))));
+  const edit = () => h('form', { class: 'step', onsubmit: (e) => { e.preventDefault(); const f = e.target; run(e.submitter, () => send({ alum: { now: f.now.value, field: f.field.value, word: f.word.value, reach: f.reach.value, open: f.open.checked, can: can.map((_, i) => i).filter((i) => f[`can${i}`].checked) } }, '저장했습니다.'), error); } },
+    h('div', { class: 'two' }, field('지금 하는 일', h('input', { name: 'now', maxlength: 40, value: a.now || '', placeholder: '고등학교 2학년, 대학생, 직장인' })), field('관심 분야나 전공', h('input', { name: 'field', maxlength: 40, value: a.field || '', placeholder: '생명과학' }))), field('후배에게 한마디', h('textarea', { name: 'word', rows: 4, maxlength: 300, value: a.word || '' })),
+    h('fieldset', {}, h('legend', {}, '후배를 도울 수 있는 일'), can.map((t, i) => tick(t, `can${i}`, a.can.includes(i)))), tick('후배에게 내 소개 보이기', 'open', a.open, `이름, 입학연도, 위에 적은 내용이 ${menu ? `‘${menu.name}’` : '선배 메뉴'}에 나옵니다. 끄면 졸업생 담당 선생님만 봅니다.`),
+    field('연락처(쓰지 않아도 됩니다)', h('input', { name: 'reach', maxlength: 60, value: a.reach || '', autocomplete: 'off' }), '전화번호나 이메일. 본인과 졸업생 담당 선생님만 봅니다.'), error, h('div', { class: 'actions' }, h('button', { class: 'btn main' }, '저장')));
+  const rooms = d.menus.filter((m) => !m.hidden && (m.type === 'alumni' || m.view === 'grad'));
+  app.frame('내 근황', h('div', { class: 'sheet' }, h('h1', {}, on ? '내 근황' : '졸업한 뒤에도, 서여 아너스'), h('p', { class: 'hint' }, `${cohortName(me.cohort, d.year)}${on ? ` · ${dayMs(me.stay)}에 이어서 함께하기에 동의했습니다` : ''}`), on ? edit() : ask1(), on && rooms.length > 0 && h('div', { class: 'small-tools' }, rooms.map((m) => h('a', { class: 'btn', href: `#/m/${m.id}` }, m.name))), on && h('p', {}, stop)));
+}

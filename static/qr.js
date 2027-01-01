@@ -1,5 +1,3 @@
-(() => {
-'use strict';
 // 사이트 주소를 QR코드로 만듭니다. 외부 서비스에 주소를 보내지 않고 이 브라우저 안에서만 계산합니다.
 // 버전 1~6, 오류 복원 M, 최대 106바이트
 const SPECS = [null, [10, 1, 16], [16, 1, 28], [26, 1, 44], [18, 2, 32], [24, 2, 43], [16, 4, 27]]; // [복원 바이트, 블록 수, 블록당 자료]
@@ -74,7 +72,7 @@ function penalty(c) {
   return score;
 }
 
-function qrMatrix(text, onlyMask) {
+export function qrMatrix(text, onlyMask) {
   const bytes = new TextEncoder().encode(text);
   const version = SPECS.findIndex((s) => s && bytes.length <= s[1] * s[2] - 2);
   if (version < 0) throw new Error('사이트 주소가 너무 길어 QR코드를 만들 수 없습니다.');
@@ -91,7 +89,7 @@ function qrMatrix(text, onlyMask) {
   return MASKS.map((_, m) => draw(version, codewords, m)).map((c) => [penalty(c), c]).sort((a, b) => a[0] - b[0])[0][1];
 }
 
-function qrSvg(text) {
+export function qrSvg(text) {
   const cells = qrMatrix(text), NS = 'http://www.w3.org/2000/svg', full = cells.length + 8; // 둘레 여백 4칸
   const svg = document.createElementNS(NS, 'svg'), back = document.createElementNS(NS, 'rect'), path = document.createElementNS(NS, 'path');
   for (const [k, v] of Object.entries({ viewBox: `0 0 ${full} ${full}`, 'shape-rendering': 'crispEdges', role: 'img', 'aria-label': '사이트 접속 QR코드', class: 'qr' })) svg.setAttribute(k, v);
@@ -101,5 +99,3 @@ function qrSvg(text) {
   svg.append(back, path);
   return svg;
 }
-window.CASG.qrSvg = qrSvg;
-})();

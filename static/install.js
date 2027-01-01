@@ -7,6 +7,8 @@
   const ua = navigator.userAgent, touch = navigator.maxTouchPoints > 1;
   const iphone = /iPhone|iPod/.test(ua), ios = iphone || /iPad/.test(ua) || (/Macintosh/.test(ua) && touch); // 아이패드는 맥이라고 알리기도 합니다
   const android = /Android/.test(ua) || (/X11; Linux/.test(ua) && touch); // 안드로이드 태블릿의 크롬은 PC라고 알리기도 합니다
+  // 아주 오래된 브라우저에서는 화면이 열리지 않으므로 까닭을 알려 줍니다
+  setTimeout(() => { const a = document.getElementById('app'); if (a && /여는 중입니다/.test(a.textContent) && !(window.HTMLDialogElement && window.IntersectionObserver)) a.textContent = '이 브라우저는 너무 오래되어 서여 아너스을 열 수 없습니다. 브라우저나 기기를 업데이트하거나 크롬으로 열어 주세요.'; }, 3000);
   const kakao = /KAKAOTALK/i.test(ua);
   // 카카오톡처럼 다른 앱 안에서 연 화면에서는 설치할 수 없습니다
   const inside = kakao || /Instagram|FBA[NV]|FB_IAB|NAVER\(inapp|\bLine\/|Padlet/i.test(ua) || (android && /; wv\)/.test(ua)) || (ios && !/Safari\//.test(ua));
@@ -89,6 +91,6 @@
   if (isApp) return;
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ready = e; });
   addEventListener('appinstalled', () => { ready = null; done = true; buttons.forEach(mark); });
-  // 설치 조건으로 서비스 워커를 보는 브라우저가 있어 등록합니다. 화면 파일만 기기에 보관합니다(sw.js).
+  // 설치 조건으로 서비스 워커를 보는 브라우저가 있어 등록합니다. 아무것도 저장하지 않습니다(sw.js).
   if (!inside && window.top === window) navigator.serviceWorker?.register(root + 'sw.js').catch(() => {});
 })();
